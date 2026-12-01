@@ -182,7 +182,8 @@ function generateCompareFaqs() {
 
 // ─── Page ────────────────────────────────────────────────────────────────
 
-export default function ComparePage() {
+export default function ComparePage({ searchParams }: { searchParams: { bike?: string | string[] } }) {
+  const initialSlug = typeof searchParams.bike === "string" ? searchParams.bike : undefined;
   const pricedBikes = bikes.filter((b) => priceToNumber(b.price) > 0);
 
   // Popular: a representative spread of major brands, most recently updated first,
@@ -314,11 +315,11 @@ export default function ComparePage() {
         </nav>
 
         {/* Interactive compare tool */}
-        <section aria-labelledby="compare-tool-heading" className="mb-16">
+        <section id="compare-tool" aria-labelledby="compare-tool-heading" className="mb-16 scroll-mt-24 md:scroll-mt-32">
           <h2 id="compare-tool-heading" className="text-2xl font-extrabold text-slate-900 mb-4">
             Compare Bikes Side by Side
           </h2>
-          <CompareTool />
+          <CompareTool key={initialSlug} initialSlug={initialSlug} />
         </section>
 
         {/* Popular */}

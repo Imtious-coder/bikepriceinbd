@@ -46,8 +46,8 @@ function XIcon({ className = "" }: { className?: string }) {
   );
 }
 
-export default function CompareTool() {
-  const [selectedSlugs, setSelectedSlugs] = useState<string[]>([]);
+export default function CompareTool({ initialSlug }: { initialSlug?: string }) {
+  const [selectedSlugs, setSelectedSlugs] = useState<string[]>(() => initialSlug && bikes.some((bike) => bike.slug === initialSlug) ? [initialSlug] : []);
   const [query, setQuery] = useState("");
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);

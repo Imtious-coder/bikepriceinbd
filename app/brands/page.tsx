@@ -3,6 +3,11 @@ import { OBike } from "@/types/bike";
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
+import BikeCatalog from "../bikes/BikeCatalog";
+import { CatalogIcon } from "../bikes/CatalogIcon";
+import { engineBounds, formatTaka, priceBounds } from "../bikes/catalogData";
+import { catalogPageHref, getCatalogPage, type CatalogSearchParams } from "../bikes/pagination";
+import styles from "./brands.module.css";
 
 const BASE_URL = "https://bikepriceinbangladesh.com";
 const BIKES_PER_BRAND_PREVIEW = 4;
@@ -116,7 +121,7 @@ function TagIcon({ className = "" }: { className?: string }) {
 
 // ─── Metadata ────────────────────────────────────────────────────────────
 
-export const metadata: Metadata = {
+const metadata: Metadata = {
   title: "All Motorcycle Brands in Bangladesh 2026 | Bike Price In Bangladesh",
   description:
     "Browse every motorcycle brand available in Bangladesh — Honda, Yamaha, Suzuki, Bajaj, TVS, Hero, Royal Enfield, CFMOTO and more. Compare prices, models and specifications by brand.",
@@ -131,9 +136,42 @@ export const metadata: Metadata = {
   robots: { index: true, follow: true },
 };
 
+type PageProps = { searchParams: CatalogSearchParams };
+
+export function generateMetadata({ searchParams }: PageProps): Metadata {
+  const page = getCatalogPage(searchParams, bikes.length);
+  if (page === 1) return metadata;
+
+  const canonical = BASE_URL + catalogPageHref(page, "/brands");
+  return {
+    ...metadata,
+    title: `All Motorcycle Brands in Bangladesh 2026 | Page ${page} | Bike Price In Bangladesh`,
+    alternates: { canonical },
+    openGraph: {
+      ...metadata.openGraph,
+      title: `All Motorcycle Brands in Bangladesh 2026 | Page ${page}`,
+      url: canonical,
+    },
+  };
+}
+
 // ─── Page ────────────────────────────────────────────────────────────────
 
-export default function BrandsPage() {
+function BrandIndex({ groups }: { groups: ReturnType<typeof groupByBrand> }) {
+  return (
+    <nav aria-label="Jump to a brand" className={styles.index}>
+      {groups.map((group) => (
+        <a key={group.slug} href={`#brand-${group.slug}`}>
+          {group.name}
+          <span aria-label={`${group.bikes.length} models`}>{group.bikes.length}</span>
+        </a>
+      ))}
+    </nav>
+  );
+}
+
+export default function BrandsPage({ searchParams }: PageProps) {
+  const page = getCatalogPage(searchParams, bikes.length);
   const grouped = groupByBrand(bikes);
 
   const breadcrumbSchema = {
@@ -163,7 +201,7 @@ const itemListSchema = {
   };
 
   return (
-    <div className="min-h-screen bg-[#F6F9FC] pt-32 sm:pt-36 pb-20">
+    <main className={styles.page}>
       <script
         type="application/ld+json"
         // eslint-disable-next-line react/no-danger
@@ -172,145 +210,154 @@ const itemListSchema = {
         }}
       />
 
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-        {/* Breadcrumb */}
-        <nav className="flex items-center gap-2 text-sm text-slate-400 mb-6">
-          <Link href="/" className="hover:text-blue-600 transition-colors">
-            Home
-          </Link>
-          <span>/</span>
-          <span className="text-slate-700 font-medium">Brands</span>
-        </nav>
+      <div className={styles.hero}>
+        <div className={styles.container}>
+          <nav className={styles.breadcrumb} aria-label="Breadcrumb">
+            <Link href="/">Home</Link>
+            <span aria-hidden="true">›</span>
+            <span aria-current="page">Brands</span>
+          </nav>
 
-        {/* H1 + intro */}
-        <div className="mb-12">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-blue-100 bg-blue-50 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-blue-700 mb-3">
-            <TagIcon className="h-3.5 w-3.5" />
-            {grouped.length} brands · {bikes.length} models tracked
-          </span>
-          <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight text-slate-900 leading-tight">
-            All Motorcycle Brands in{" "}
-            <span className="text-blue-600">Bangladesh</span>
-          </h1>
-          <p className="mt-4 max-w-2xl text-slate-500 leading-relaxed">
-            Browse every motorcycle brand sold in Bangladesh, from Honda and
-            Yamaha to Royal Enfield and CFMOTO. Each brand below links to a
-            dedicated page with the full price list, specifications, and reviews
-            for that brand's lineup.
-          </p>
+          <div className={styles.intro}>
+            <h1>
+              All Motorcycle Brands in{" "}
+              <span>Bangladesh</span>
+            </h1>
+            <p>
+              Browse every motorcycle brand sold in Bangladesh, from Honda and
+              Yamaha to Royal Enfield and CFMOTO. Each brand below links to a
+              dedicated page with the full price list, specifications, and reviews
+              for that brand's lineup.
+            </p>
+          </div>
+          <dl className={styles.stats}>
+            <div><BikePlaceholderIcon /><dt>Models tracked</dt><dd>{bikes.length}</dd></div>
+            <div><TagIcon /><dt>Brands</dt><dd>{grouped.length}</dd></div>
+            <div><CatalogIcon name="engine" /><dt>Engine Range</dt><dd>{engineBounds.min}–{engineBounds.max}cc</dd></div>
+            <div><CatalogIcon name="budget" /><dt>Price Range</dt><dd>{formatTaka(priceBounds.min)}–{formatTaka(priceBounds.max)}</dd></div>
+          </dl>
+          <a className={styles.directoryLink} href="#brand-directory">Browse the brand directory <ArrowRightIcon /></a>
         </div>
+      </div>
 
-        {/* Brand sections */}
-        <div className="space-y-14">
-          {grouped.map((group) => {
-            const pricedBikes = group.bikes.filter(
-              (b) => priceToNumber(b.price) > 0,
-            );
-            const minPrice = pricedBikes.length
-              ? Math.min(...pricedBikes.map((b) => priceToNumber(b.price)))
-              : 0;
-            const maxPrice = pricedBikes.length
-              ? Math.max(...pricedBikes.map((b) => priceToNumber(b.price)))
-              : 0;
-            const preview = group.bikes.slice(0, BIKES_PER_BRAND_PREVIEW);
-            const remaining = group.bikes.length - preview.length;
+      <BikeCatalog initialPage={page} route="/brands" />
 
-            return (
-              <section
-                key={group.slug}
-                aria-labelledby={`brand-${group.slug}-heading`}
-                className="rounded-2xl border border-blue-100 bg-white p-6 sm:p-8 shadow-sm"
-              >
-                {/* Section header — links to the brand's dedicated page */}
-                <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3 mb-6">
-                  <div>
-                     <Link
-                    href={`/brands/${group.slug}`}
-                    className="group inline-flex items-center gap-1.5 flex-shrink-0 text-sm font-semibold text-blue-600 hover:text-blue-700"
-                  >
-                        {group.name} Bike Price in  <ArrowRightIcon className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
-                  </Link>
-                    <p className="mt-1 text-sm text-slate-500">
-                      {group.bikes.length} model
-                      {group.bikes.length !== 1 ? "s" : ""}
-                      {pricedBikes.length > 0
-                        ? ` · ${formatBDT(minPrice)} – ${formatBDT(maxPrice)}`
-                        : ""}
-                    </p>
-                  </div>
+      <div className={`${styles.container} ${styles.directorySection}`} id="brand-directory">
+        <div className={styles.layout}>
+          <aside className={styles.sidebar}>
+            <details className={styles.mobileIndex}>
+              <summary>Browse brands</summary>
+              <BrandIndex groups={grouped} />
+            </details>
+            <div className={styles.desktopIndex}>
+              <p>Browse brands</p>
+              <BrandIndex groups={grouped} />
+            </div>
+          </aside>
+          <div className={styles.directory}>
+            {grouped.map((group) => {
+              const pricedBikes = group.bikes.filter(
+                (b) => priceToNumber(b.price) > 0,
+              );
+              const minPrice = pricedBikes.length
+                ? Math.min(...pricedBikes.map((b) => priceToNumber(b.price)))
+                : 0;
+              const maxPrice = pricedBikes.length
+                ? Math.max(...pricedBikes.map((b) => priceToNumber(b.price)))
+                : 0;
+              const preview = group.bikes.slice(0, BIKES_PER_BRAND_PREVIEW);
+              const remaining = group.bikes.length - preview.length;
 
-                  <Link
-                    href={`/brands/${group.slug}`}
-                    className="group inline-flex items-center gap-1.5 flex-shrink-0 text-sm font-semibold text-blue-600 hover:text-blue-700"
-                  >
-                    View all {group.name} bikes
-                    <ArrowRightIcon className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
-                  </Link>
-                </div>
+              return (
+                <section
+                  key={group.slug}
+                  aria-labelledby={`brand-${group.slug}-heading`}
+                  id={`brand-${group.slug}`}
+                  className={styles.brandSection}
+                >
+                  {/* Section header — links to the brand's dedicated page */}
+                  <div className={styles.brandHeader}>
+                    <div>
+                      <h2 id={`brand-${group.slug}-heading`}>
+                        <Link href={`/brands/${group.slug}`}>
+                          {group.name} Bike Price in <ArrowRightIcon />
+                        </Link>
+                      </h2>
+                      <p className={styles.brandSummary}>
+                        {group.bikes.length} model
+                        {group.bikes.length !== 1 ? "s" : ""}
+                        {pricedBikes.length > 0
+                          ? ` · ${formatBDT(minPrice)} – ${formatBDT(maxPrice)}`
+                          : ""}
+                      </p>
+                    </div>
 
-                {/* Bike cards — link straight to bike detail pages */}
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-                  {preview.map((bike) => (
-                    <Link
-                      key={bike.slug}
-                      href={`/bikes/${bike.slug}`}
-                      className="group flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-white transition-all hover:-translate-y-0.5 hover:border-blue-300 hover:shadow-md"
-                    >
-                      <div className="relative flex aspect-[4/3] items-center justify-center overflow-hidden bg-slate-50">
-                        {bike.images?.primary ? (
-                          <Image
-                            src={getImageUrl(bike.images.primary)}
-                            alt={`${bike.name} price in Bangladesh`}
-                            fill
-                            className="object-contain p-3 transition-transform duration-300 group-hover:scale-105"
-                            sizes="(max-width: 768px) 50vw, 12vw"
-                          />
-                        ) : (
-                          <BikePlaceholderIcon className="h-10 w-10 text-slate-300" />
-                        )}
-                      </div>
-                      <div className="p-3">
-                        <h3 className="text-xs font-bold text-slate-900 line-clamp-2 leading-snug">
-                          {bike.name}
-                        </h3>
-                        <span className="mt-1 block text-xs font-extrabold text-slate-900">
-                          {formatPrice(bike.price)}
-                        </span>
-                      </div>
-                    </Link>
-                  ))}
-
-                  {/* If there are more bikes than fit the preview, show a "+N more" tile */}
-                 {remaining > 0 && (
                     <Link
                       href={`/brands/${group.slug}`}
-                      className="flex flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-blue-200 bg-blue-50/40 p-3 text-center transition-colors hover:bg-blue-50 hover:border-blue-300"
+                      className={styles.brandLink}
                     >
-                      <span className="text-lg font-extrabold text-blue-600">
-                        +{remaining}
-                      </span>
-                      <span className="text-xs font-medium text-blue-600">
-                        more {group.name} bikes
-                      </span>
+                      View all {group.name} bikes
+                      <ArrowRightIcon className="h-4 w-4" />
+                    </Link>
+                  </div>
+
+                  {/* Bike cards — link straight to bike detail pages */}
+                  <div className={styles.cards}>
+                    {preview.map((bike) => (
+                      <Link
+                        key={bike.slug}
+                        href={`/bikes/${bike.slug}`}
+                        className={styles.card}
+                      >
+                        <div className={styles.photo}>
+                          {bike.images?.primary ? (
+                            <Image
+                              src={getImageUrl(bike.images.primary)}
+                              alt={`${bike.name} price in Bangladesh`}
+                              fill
+                              className={styles.image}
+                              sizes="(max-width: 599px) 32vw, (max-width: 1023px) 16vw, (max-width: 1199px) 26vw, (max-width: 1366px) 20vw, 260px"
+                            />
+                          ) : (
+                            <BikePlaceholderIcon className="h-10 w-10 text-slate-300" />
+                          )}
+                        </div>
+                        <div className={styles.cardDetails}>
+                          <span className={styles.cardBrand}>{bike.brand}</span>
+                          <h3>
+                            {bike.name}
+                          </h3>
+                          <span className={styles.price}>
+                            {formatPrice(bike.price)}
+                          </span>
+                          <span className={styles.detailsLabel} aria-hidden="true"><span>View Details</span><ArrowRightIcon /></span>
+                        </div>
+                      </Link>
+                    ))}
+
+                  </div>
+                  {remaining > 0 && (
+                    <Link href={`/brands/${group.slug}`} className={styles.more}>
+                      <strong>+{remaining}</strong> more {group.name} bikes <ArrowRightIcon />
                     </Link>
                   )}
-                </div>
-              </section>
-            );
-          })}
+                </section>
+              );
+            })}
+          </div>
         </div>
 
         {/* Back link */}
-        <div className="mt-14 flex justify-center">
+        <div className={styles.footer}>
           <Link
             href="/bikes"
-            className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-blue-50 border border-blue-100 text-blue-700 font-semibold text-sm hover:bg-blue-600 hover:text-white hover:border-blue-600 transition-all"
+            className={styles.allBikes}
           >
             View All Bikes in Bangladesh
             <ArrowRightIcon className="h-4 w-4" />
           </Link>
         </div>
       </div>
-    </div>
+    </main>
   );
 }

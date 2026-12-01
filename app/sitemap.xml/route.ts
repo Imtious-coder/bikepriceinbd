@@ -1,4 +1,5 @@
 import { bikes } from "@/data/bike";
+import { blogPosts } from "@/data/Blog";
 
 const BASE_URL = "https://bikepriceinbangladesh.com";
 
@@ -7,6 +8,7 @@ export async function GET() {
     BASE_URL,
     `${BASE_URL}/bikes`,
     `${BASE_URL}/blogs`,
+    ...blogPosts.map((post) => `${BASE_URL}/blogs/${post.slug}`),
     ...bikes.map(
       (bike) => `${BASE_URL}/bikes/${bike.slug}`
     ),

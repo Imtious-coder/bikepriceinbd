@@ -1,10 +1,13 @@
 import { getBikeBySlug } from "@/data/bike";
 // import { blogPosts, getBlogBySlug, getRelatedPosts } from "@/data/blog";
 import { blogPosts, getBlogBySlug, getRelatedPosts } from "@/data/Blog";
+import { getBlogCover } from "@/data/BlogCovers";
 import { BlogContentBlock } from "@/types/Blog";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { CatalogIcon } from "../../bikes/CatalogIcon";
+import { absoluteBlogUrl, articleHref } from "../blogIndex";
 
 function formatDate(iso: string): string {
   return new Date(iso).toLocaleDateString("en-US", {
@@ -83,9 +86,20 @@ export async function generateMetadata({
   const { slug } = await params;
   const post = getBlogBySlug(slug);
   if (!post) return { title: "Article Not Found" };
+  const cover = getBlogCover(post);
+  const canonical = absoluteBlogUrl(articleHref(post.slug));
   return {
-    title: `${post.title} | BD Bikes Blog`,
+    title: `${post.title} | Bike price in bd`,
     description: post.excerpt,
+    alternates: { canonical },
+    openGraph: {
+      type: "article",
+      url: canonical,
+      title: post.title,
+      description: post.excerpt,
+      publishedTime: post.publishedAt,
+      images: [{ url: absoluteBlogUrl(cover.src), alt: cover.alt }],
+    },
   };
 }
 
@@ -106,9 +120,25 @@ export default async function BlogDetailPage({
     .filter((b): b is NonNullable<typeof b> => !!b);
 
   const relatedPosts = getRelatedPosts(post);
+  const cover = getBlogCover(post);
+  const structuredData = {
+    "@context": "https://schema.org",
+    "@type": "BlogPosting",
+    mainEntityOfPage: absoluteBlogUrl(articleHref(post.slug)),
+    headline: post.title,
+    description: post.excerpt,
+    image: [absoluteBlogUrl(cover.src)],
+    datePublished: post.publishedAt,
+    author: {
+      "@type": post.author.endsWith(" Editorial") ? "Organization" : "Person",
+      name: post.author,
+    },
+    publisher: { "@type": "Organization", name: "Bike price in bd", url: absoluteBlogUrl("/") },
+  };
 
   return (
-    <div className="min-h-screen bg-[#F6F9FC] pb-16">
+    <div className="min-h-screen bg-[#F6F9FC] pb-16 pt-16 md:pt-[118px]">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData).replace(/</g, "\\u003c") }} />
 
       {/* Breadcrumb */}
       <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
@@ -129,24 +159,29 @@ export default async function BlogDetailPage({
         <h1 className="text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight leading-tight mb-4">
           {post.title}
         </h1>
-        <div className="flex items-center gap-3 text-sm text-slate-400 mb-6">
+        <div className="mb-6 flex flex-wrap items-center gap-2 text-sm text-slate-500">
+          <span aria-hidden="true" className="grid h-7 w-7 place-items-center rounded-full bg-blue-100 text-blue-700 [&>svg]:h-4 [&>svg]:w-4"><CatalogIcon name="profile" /></span>
           <span className="font-medium text-slate-600">{post.author}</span>
           <span>•</span>
-          <span>{formatDate(post.publishedAt)}</span>
+          <time dateTime={post.publishedAt}>{formatDate(post.publishedAt)}</time>
           <span>•</span>
           <span>{post.readTimeMinutes} min read</span>
         </div>
 
         {/* Cover image */}
-        <div className="relative h-64 sm:h-96 rounded-2xl overflow-hidden bg-gradient-to-b from-slate-50 to-blue-50/60 border border-blue-100 mb-8">
-          <Image
-            src={post.coverImage}
-            alt={post.title}
-            fill
-            className="object-cover"
-            priority
-          />
-        </div>
+        <figure className="mb-8">
+          <div className="relative h-64 sm:h-96 rounded-2xl overflow-hidden bg-gradient-to-b from-slate-50 to-blue-50/60 border border-blue-100">
+            <Image src={cover.src} alt={cover.alt} fill className="object-cover" priority
+              sizes="(max-width: 767px) 95vw, 720px" />
+          </div>
+          {cover.credit && (
+            <figcaption className="mt-2 text-xs text-slate-600">
+              <a className="underline" href={cover.credit.source}>Photo by {cover.credit.creator}</a>
+              {" · "}<a className="underline" href={cover.credit.license}>{cover.credit.label}</a>
+              {" · Resized and cropped for display"}
+            </figcaption>
+          )}
+        </figure>
 
         {/* Article body */}
         <article className="bg-white border border-blue-100 rounded-2xl px-6 sm:px-10 py-8">
@@ -218,8 +253,8 @@ export default async function BlogDetailPage({
                 >
                   <div className="relative h-32 bg-gradient-to-b from-slate-50 to-blue-50/60">
                     <Image
-                      src={related.coverImage}
-                      alt={related.title}
+                      src={getBlogCover(related).src}
+                      alt={getBlogCover(related).alt}
                       fill
                       className="object-cover group-hover:scale-105 transition-transform duration-500"
                       sizes="(max-width: 768px) 100vw, 33vw"
